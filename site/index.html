@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Warsaw in 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Ride a bike, fly or take a tram through Warsaw, rebuilt in 3D from the real map. In Polish and English.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Warsaw in 3D">
+<meta property="og:description" content="Ride a bike, fly or take a tram through Warsaw, rebuilt in 3D from the real map. In Polish and English.">
+<meta property="og:url" content="https://warsaw.getmuyu.com/">
+<meta property="og:image" content="https://warsaw.getmuyu.com/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Warsaw in 3D">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=PT+Sans+Narrow:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--red:#bd1f2b;--paper:#fdfbf6;--ink:#152238;--glass:rgba(16,26,42,.8)}
+*{box-sizing:border-box;min-width:0}
+html{touch-action:pan-x pan-y}/* a page zoom that starts on a button cannot be undone on the canvas */
+html,body{margin:0;height:100%;overflow:hidden;background:#10233c;color:var(--paper);font:16px/1.6 Lato,"Segoe UI",Arial,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:focus-visible,a:focus-visible{outline:3px solid #ffd45e;outline-offset:2px}
+a{color:inherit}
+#shade{position:fixed;inset:0;background:#1a0f0d;opacity:0;pointer-events:none;transition:opacity .35s}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(18px,4vw,48px);background:linear-gradient(180deg,rgba(8,18,34,0) 30%,rgba(8,18,34,.82));transition:opacity .5s}
+#start.off{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+#start.load{background:#14467f}
+#start h1{font:900 clamp(56px,13vw,150px)/.95 Lato,Arial,sans-serif;margin:0 0 14px;letter-spacing:-.03em}
+#start p{margin:0 0 20px;max-width:34em;font-size:17px}
+#start .lang{position:absolute;top:16px;right:16px;min-height:44px;padding:0 18px;border-radius:6px;background:var(--paper);color:var(--ink);font-weight:700}
+[hidden]{display:none!important}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:860px}
+.modes button{background:var(--paper);color:var(--ink);text-align:left;padding:14px 16px;border-radius:6px;min-height:76px}
+.modes button:hover:not(:disabled){background:#ffd45e}
+.modes button:disabled{opacity:.45;cursor:default}
+.modes b{display:block;font-size:20px;line-height:1.3}.modes span{font-size:14px}
+#bar{margin-top:18px;max-width:860px;min-height:42px;font-size:15px}
+#bar i{display:block;height:5px;margin-top:8px;background:rgba(255,255,255,.25);border-radius:3px;overflow:hidden}
+#bar i::after{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--paper);transition:width .3s}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}
+#hud.on{opacity:1}#hud.on button,#hud.on a,#hud.on .card,#hud.on #mini{pointer-events:auto}
+nav{position:absolute;top:14px;right:14px;left:182px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+nav div{display:flex;gap:6px}
+nav button{background:var(--glass);min-height:44px;padding:0 15px;border-radius:6px;font-weight:500}
+nav button:hover{background:rgba(36,60,96,.92)}
+nav button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+claude-share{--claude-color:#fdfbf6;--claude-background:rgba(16,26,42,.8);--claude-radius:6px;--claude-height:44px;pointer-events:auto}
+#where{position:absolute;left:18px;bottom:16px;background:#14467f;color:#fff;border-radius:5px;overflow:hidden;box-shadow:0 0 0 2px #fff}#street{padding:7px 14px 5px}#where small{display:block;background:#bd1f2b;padding:3px 14px 4px}
+#street{font:700 32px/1.2 "PT Sans Narrow",Lato,Arial,sans-serif}
+#where small{font-size:13px}
+#speed{position:absolute;right:14px;bottom:16px;text-align:right;background:var(--glass);border-radius:8px;padding:8px 14px 10px}
+#speed b{font:900 44px/1 Lato,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#keys{font-size:14px;margin-top:4px}
+kbd{font:700 13px/1 Lato,Arial,sans-serif;background:var(--paper);color:var(--ink);padding:3px 7px;border-radius:4px;margin:0 3px 0 9px;text-shadow:none}
+#mini{position:absolute;left:18px;top:14px;width:150px;height:150px;border-radius:50%;padding:0;border:3px solid var(--paper);overflow:hidden;background:#e9e1cf}
+#mini canvas{width:100%;height:100%;display:block}
+.card{position:absolute;left:18px;top:180px;width:min(400px,calc(100vw - 44px));background:var(--paper);color:var(--ink);border-radius:8px;padding:16px 18px 14px;transform:translateY(12px);opacity:0;visibility:hidden;transition:.3s}
+.card.on{transform:none;opacity:1;visibility:visible}
+@media(min-width:761px){#where{max-width:calc(100vw - 510px)}#street{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card{max-height:calc(100dvh - 330px);overflow:auto}}.card h2{font:900 25px/1.25 Lato,Arial,sans-serif;margin:0 34px 6px 0;color:var(--red)}
+.card p{margin:0;font-size:16px}.card small{display:block;margin-top:8px;font-size:13px;color:#55657a}
+.x{position:absolute;right:4px;top:4px;width:44px;height:44px;font-size:22px}
+dialog{color-scheme:light;border:0;padding:0;color:var(--ink);background:var(--paper);border-radius:10px;width:min(1040px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgba(20,10,8,.6)}
+dialog h2{font:900 26px/1.3 Lato,Arial,sans-serif;margin:0;padding:16px 20px 10px}
+#pl{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 18px;padding:0 20px 20px}
+#scale{display:flex;gap:8px;padding:0 20px 12px}#scale button{min-height:44px;padding:0 18px;border-radius:5px;background:#e4e9f0;font-weight:700}#scale button[aria-pressed=true]{background:var(--red);color:#fff}
+#map{position:relative;aspect-ratio:1/1;overflow:hidden;border-radius:6px;background:#e9e1cf;cursor:crosshair}
+#map canvas{width:100%;height:100%;display:block}
+#list{overflow:auto;max-height:min(66dvh,600px);display:grid;align-content:start}
+#list button{text-align:left;min-height:44px;padding:8px 10px;border-radius:5px;font-size:17px;font-weight:500}
+#list button:hover{background:#dde6f0}
+#about{padding:0 20px 20px;max-width:46em}#about li{margin:5px 0}
+#pad{position:absolute;inset:auto 0 96px;display:none;justify-content:space-between;padding:0 14px}
+#pad div{display:flex;gap:10px;align-items:flex-end}
+#pad button{width:66px;height:66px;border-radius:50%;background:var(--glass);font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad .alt{display:none}#pad.fly div:last-child{display:grid;grid-template-columns:66px 66px}#pad.fly .alt{display:block}
+@media(pointer:coarse){#pad{display:flex;bottom:112px}#keys{display:none}}
+@media(pointer:coarse) and (max-width:760px){#pad{bottom:122px}#speed{padding:8px 12px 9px}#speed b{font-size:34px}#where{left:10px;max-width:calc(100vw - 168px)}#where #street{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#speed{right:10px}}
+@media(max-width:760px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}nav{top:auto;left:8px;right:8px;top:8px;justify-content:flex-start;gap:6px}nav button{padding:0 11px;font-size:15px}#mini{top:var(--nb,166px);left:10px;width:92px;height:92px}.card{top:var(--nb,166px);left:112px;width:calc(100vw - 122px);padding:12px 14px;max-height:38dvh;overflow:auto}.card h2{font-size:21px}.card p{font-size:15px;line-height:1.5}#street{font-size:25px}#pl{grid-template-columns:minmax(0,1fr)}#list{max-height:none}#speed b{font-size:34px}}
+@media(max-width:760px){nav div{display:contents}}
+@media(max-width:760px) and (pointer:fine){#speed{left:10px;right:10px;bottom:10px}#where{left:10px;bottom:112px}#keys{line-height:1.9}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D scene of Warsaw" data-a="3D scene of Warsaw"></canvas>
+<div id="shade"></div>
+<div id="hud">
+  <button id="mini" aria-label="Open the map" data-a="Open the map"><canvas width="300" height="300"></canvas></button>
+  <nav aria-label="Controls" data-a="Controls">
+    <div id="times"><button data-time="day" aria-pressed="true" data-t="Day">Day</button><button data-time="dusk" data-t="Dusk">Dusk</button><button data-time="night" data-t="Night">Night</button></div>
+    <div><button data-wx="clear" aria-pressed="true" data-t="Clear">Clear</button><button data-wx="rain" data-t="Rain">Rain</button><button data-wx="snow" data-t="Snow">Snow</button><button id="fire" data-t="Fireworks">Fireworks</button><button id="snd" aria-pressed="true" data-t="Sound">Sound</button></div>
+    <div id="modes"><button data-mode="ride" data-t="Ride">Ride</button><button data-mode="fly" data-t="Fly">Fly</button><button data-mode="train" data-t="Tram">Tram</button><button data-mode="tour" data-t="Tour">Tour</button></div>
+    <div><button id="places" data-t="Places">Places</button><button id="more" data-t="About">About</button><button class="lang">Polski</button><claude-share></claude-share></div>
+  </nav>
+  <article class="card" id="card" aria-live="polite"><button class="x" aria-label="Close" data-a="Close">×</button><h2></h2><p></p><small></small></article>
+  <div id="pad"><div><button data-k="KeyA" data-t="Left">Left</button><button data-k="KeyD" data-t="Right">Right</button></div><div><button class="alt" data-k="KeyQ" data-t="Down">Down</button><button class="alt" data-k="KeyE" data-t="Up">Up</button><button data-k="KeyS" data-t="Brake">Brake</button><button data-k="KeyW" data-t="Pedal">Pedal</button></div></div>
+  <div id="where"><div id="street">Warszawa</div><small><span data-t="Map data ©">Map data ©</span> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" data-t="OpenStreetMap contributors">OpenStreetMap contributors</a></small></div>
+  <div id="speed"><div id="sp"><b>0</b> <span data-t="km/h">km/h</span></div><div id="keys"></div></div>
+</div>
+<section id="start" class="load">
+  <button class="lang">Polski</button>
+  <h1 data-t="Warsaw">Warsaw</h1>
+  <p data-t="The Polish capital on the Vistula, rebuilt from the real map. How do you want to see it?">The Polish capital on the Vistula, rebuilt from the real map. How do you want to see it?</p>
+  <div class="modes"><button data-mode="ride" disabled><b data-t="Ride">Ride</b><span data-t="Cycle through the streets">Cycle through the streets</span></button><button data-mode="fly" disabled><b data-t="Fly">Fly</b><span data-t="See the city from above the roofs">See the city from above the roofs</span></button><button data-mode="train" disabled><b data-t="Tram">Tram</b><span data-t="Cross the Vistula by tram">Cross the Vistula by tram</span></button><button data-mode="tour" disabled><b data-t="Tour">Tour</b><span data-t="Sit back and be shown around">Sit back and be shown around</span></button></div>
+  <div id="bar" style="--p:0"><span data-t="Loading the map">Loading the map</span><i></i></div>
+</section>
+<dialog id="dp" aria-labelledby="dpt"><button class="x" aria-label="Close" data-a="Close">×</button><h2 id="dpt" data-t="Where to? You can click the map too">Where to? You can click the map too</h2><div id="scale"><button data-s="0" aria-pressed="true" data-t="City centre">City centre</button><button data-s="1" aria-pressed="false" data-t="Whole map">Whole map</button></div><div id="pl"><div id="map"><canvas width="1200" height="1200"></canvas></div><div id="list"></div></div></dialog>
+<dialog id="da" aria-labelledby="dat"><button class="x" aria-label="Close" data-a="Close">×</button><h2 id="dat" data-t="About and sources">About and sources</h2><div id="about"><div data-only="en" lang="en"><p>Streets, tram tracks, railways, the river, 91,000 individually mapped trees and 35,000 buildings come from OpenStreetMap, at their real positions and sizes. Most buildings have their real number of storeys, and many landmarks have their real shape. <b>Wall textures, shop signs, people, traffic and the trees inside the woods are illustrative</b>, and no shop sign stands for a real business.</p><p>The ground is flat here. In life the city centre stands on an escarpment, well above the river. Bridges are lifted wherever the map marks one, and tunnels are left out.</p></div><div data-only="pl" lang="pl" hidden><p>Ulice, tory tramwajowe i kolejowe, rzeka, 91 tysięcy drzew naniesionych pojedynczo i 35 tysięcy budynków pochodzą z OpenStreetMap i mają prawdziwe położenie i wymiary. Większość budynków ma prawdziwą liczbę kondygnacji, a wiele charakterystycznych budowli prawdziwy kształt. <b>Faktury ścian, szyldy, przechodnie, ruch uliczny i drzewa w lasach są umowne</b>, a żaden szyld nie oznacza prawdziwej firmy.</p><p>Teren jest tu płaski. W rzeczywistości centrum leży na skarpie, wyraźnie powyżej rzeki. Mosty są podniesione tam, gdzie zaznacza je mapa, a tunele pominięto.</p></div><h3 data-t="Sources">Sources</h3><ul id="src"></ul></div></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
